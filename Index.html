@@ -1,0 +1,1191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Auto Level Calculator Pro</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Expanded:wght@600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.1/jspdf.plugin.autotable.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+/* ============================= DESIGN TOKENS ============================= */
+:root{
+  --bg:#F4F1E8; --panel:#FFFFFF; --panel-2:#FBF9F3; --ink:#1B2A4A; --ink-soft:#5B6B8A;
+  --ink-faint:#93A1BB; --brass:#AD7A2E; --brass-dark:#8A5F1F; --brass-glow:#E3B15C;
+  --grid:#DFE2D8; --line:#D8DCE6; --success:#2F6E4F; --success-bg:#E6F0EA; --danger:#B23A2E; --danger-bg:#FBEAE7;
+  --warn:#B4791F; --warn-bg:#FBF1E1; --shadow: 0 1px 2px rgba(27,42,74,.06), 0 4px 16px rgba(27,42,74,.06);
+  --radius:10px; --mono:'JetBrains Mono',monospace; --display:'Archivo Expanded',sans-serif; --body:'Inter',sans-serif;
+}
+[data-theme="dark"]{
+  --bg:#0A121D; --panel:#101B2B; --panel-2:#0D1626; --ink:#E9EEF6; --ink-soft:#9DB0CC;
+  --ink-faint:#5D7093; --brass:#E3B15C; --brass-dark:#C9954A; --brass-glow:#F2C878;
+  --grid:#1B2A40; --line:#20304A; --success:#4FBE8B; --success-bg:#0E2A22; --danger:#F17A69; --danger-bg:#301613;
+  --warn:#E8B25C; --warn-bg:#332411; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.35);
+}
+*{box-sizing:border-box; margin:0; padding:0;}
+body{
+  font-family:var(--body); background:
+    linear-gradient(var(--grid) 1px, transparent 1px) 0 0/100% 28px,
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0/28px 100%,
+    var(--bg);
+  background-blend-mode:normal; color:var(--ink); min-height:100vh; transition:background .25s,color .25s;
+}
+[data-theme="dark"] body{ background:
+    linear-gradient(var(--grid) 1px, transparent 1px) 0 0/100% 28px,
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0/28px 100%, var(--bg);
+    background-size:28px 28px, 28px 28px; opacity:1;
+}
+::selection{ background:var(--brass); color:#fff;}
+h1,h2,h3{ font-family:var(--display); letter-spacing:.2px; }
+button{ font-family:var(--body); cursor:pointer; }
+input,select,textarea{ font-family:var(--body); }
+.mono{ font-family:var(--mono); }
+::-webkit-scrollbar{ width:10px; height:10px;}
+::-webkit-scrollbar-thumb{ background:var(--line); border-radius:6px;}
+::-webkit-scrollbar-track{ background:transparent;}
+
+/* ============================= LAYOUT ============================= */
+.app{ display:grid; grid-template-columns:248px 1fr; min-height:100vh; }
+.sidebar{
+  background:var(--panel); border-right:1px solid var(--line); padding:20px 14px; position:sticky; top:0; height:100vh;
+  display:flex; flex-direction:column; gap:4px; overflow-y:auto;
+}
+.brand{ display:flex; align-items:center; gap:10px; padding:6px 10px 20px 10px; border-bottom:1px solid var(--line); margin-bottom:14px;}
+.brand-mark{ width:34px; height:34px; flex:none;}
+.brand-text .t1{ font-family:var(--display); font-weight:800; font-size:14.5px; line-height:1.1; color:var(--ink);}
+.brand-text .t2{ font-family:var(--mono); font-size:9.5px; letter-spacing:1.5px; color:var(--brass); text-transform:uppercase; }
+.navgroup-label{ font-family:var(--mono); font-size:10px; letter-spacing:1.5px; color:var(--ink-faint); text-transform:uppercase; padding:14px 12px 6px;}
+.navitem{
+  display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:8px; color:var(--ink-soft);
+  font-size:13.5px; font-weight:600; border:1px solid transparent; transition:.15s;
+}
+.navitem svg{ flex:none; width:17px; height:17px; }
+.navitem:hover{ background:var(--panel-2); color:var(--ink); }
+.navitem.active{ background:var(--brass); color:#fff; box-shadow:var(--shadow); }
+.sidebar-foot{ margin-top:auto; padding:12px 10px; font-family:var(--mono); font-size:10px; color:var(--ink-faint); border-top:1px solid var(--line); }
+
+.main{ display:flex; flex-direction:column; min-height:100vh; }
+.topbar{
+  display:flex; align-items:center; justify-content:space-between; gap:16px; padding:14px 26px;
+  background:var(--panel); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:20;
+}
+.topbar-left{ display:flex; align-items:center; gap:14px; }
+.proj-input{ background:transparent; border:none; font-family:var(--display); font-weight:700; font-size:17px; color:var(--ink); border-bottom:1px dashed transparent; padding:2px 2px; }
+.proj-input:hover, .proj-input:focus{ border-bottom:1px dashed var(--brass); outline:none; }
+.badge{ font-family:var(--mono); font-size:10px; padding:3px 8px; border-radius:20px; letter-spacing:.5px; }
+.badge.ok{ color:var(--success); background:var(--success-bg); }
+.badge.warn{ color:var(--warn); background:var(--warn-bg); }
+.badge.bad{ color:var(--danger); background:var(--danger-bg); }
+.topbar-right{ display:flex; align-items:center; gap:10px; }
+
+/* bubble level — signature element */
+.bubble-level{ width:64px; height:34px; position:relative; }
+.bubble-level svg{ width:100%; height:100%; display:block; }
+
+.btn{ display:inline-flex; align-items:center; gap:6px; padding:8px 13px; border-radius:8px; border:1px solid var(--line);
+  background:var(--panel-2); color:var(--ink); font-size:12.5px; font-weight:600; transition:.15s; white-space:nowrap;}
+.btn:hover{ border-color:var(--brass); color:var(--brass-dark); }
+.btn.primary{ background:var(--brass); border-color:var(--brass); color:#fff; }
+.btn.primary:hover{ background:var(--brass-dark); color:#fff; }
+.btn.ghost{ background:transparent; }
+.btn.small{ padding:6px 10px; font-size:11.5px; }
+.btn.icon{ padding:8px; }
+.seg{ display:flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+.seg button{ padding:7px 11px; font-size:11.5px; font-weight:700; background:var(--panel-2); color:var(--ink-soft); border:none; font-family:var(--mono); }
+.seg button.active{ background:var(--brass); color:#fff; }
+
+.content{ padding:24px 26px 60px; flex:1; }
+.view{ display:none; }
+.view.active{ display:block; animation:fadein .25s ease; }
+@keyframes fadein{ from{opacity:0; transform:translateY(4px);} to{opacity:1; transform:none;} }
+
+.panel{ background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); padding:20px; margin-bottom:20px; }
+.panel-head{ display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; flex-wrap:wrap; gap:10px;}
+.panel-title{ font-size:14px; font-weight:800; display:flex; align-items:center; gap:8px; }
+.panel-title .num{ font-family:var(--mono); color:var(--brass); font-size:11px; border:1px solid var(--brass); border-radius:4px; padding:1px 6px; }
+.panel-sub{ color:var(--ink-soft); font-size:12px; margin-top:2px; }
+
+.grid{ display:grid; gap:16px; }
+.grid.cols-4{ grid-template-columns:repeat(4,1fr); }
+.grid.cols-3{ grid-template-columns:repeat(3,1fr); }
+.grid.cols-2{ grid-template-columns:repeat(2,1fr); }
+@media(max-width:1100px){ .grid.cols-4{grid-template-columns:repeat(2,1fr);} .grid.cols-3{grid-template-columns:repeat(2,1fr);} }
+@media(max-width:640px){ .grid.cols-4,.grid.cols-3,.grid.cols-2{grid-template-columns:1fr;} }
+
+.stat{ border:1px solid var(--line); border-radius:8px; padding:14px 16px; background:var(--panel-2); }
+.stat .label{ font-family:var(--mono); font-size:10px; letter-spacing:1px; color:var(--ink-faint); text-transform:uppercase; }
+.stat .value{ font-family:var(--mono); font-size:22px; font-weight:700; margin-top:6px; color:var(--ink); }
+.stat .value.ok{ color:var(--success); } .stat .value.bad{ color:var(--danger); }
+.stat .sub{ font-size:11px; color:var(--ink-soft); margin-top:3px;}
+
+/* forms */
+label.field{ display:block; font-size:11.5px; font-weight:600; color:var(--ink-soft); margin-bottom:5px; }
+.input, select.input{ width:100%; padding:9px 11px; border:1px solid var(--line); border-radius:7px; background:var(--panel-2); color:var(--ink); font-size:13px; }
+.input:focus, select.input:focus{ outline:none; border-color:var(--brass); }
+.row-flex{ display:flex; gap:10px; align-items:flex-end; flex-wrap:wrap; }
+
+/* table */
+.table-wrap{ overflow-x:auto; border:1px solid var(--line); border-radius:8px; }
+table{ width:100%; border-collapse:collapse; font-size:12.5px; min-width:900px; }
+thead th{ background:var(--panel-2); font-family:var(--mono); font-size:10px; letter-spacing:.6px; text-transform:uppercase;
+  color:var(--ink-soft); padding:10px 10px; text-align:right; border-bottom:2px solid var(--brass); white-space:nowrap; position:sticky; top:0; }
+thead th.left{ text-align:left; }
+tbody td{ padding:8px 10px; border-bottom:1px solid var(--line); text-align:right; font-family:var(--mono); color:var(--ink); }
+tbody td.left{ text-align:left; font-family:var(--body); }
+tbody tr:hover{ background:var(--panel-2); }
+tbody tr.bm td.left .tag{ background:var(--success-bg); color:var(--success); }
+tbody tr.cp td.left .tag{ background:var(--warn-bg); color:var(--warn); }
+.tag{ font-family:var(--mono); font-size:9.5px; padding:2px 6px; border-radius:4px; margin-left:6px; letter-spacing:.5px; }
+tbody td input.cell{ width:72px; padding:5px 6px; border:1px solid transparent; background:transparent; text-align:right; font-family:var(--mono); color:var(--ink); border-radius:4px; font-size:12.5px;}
+tbody td input.cell:hover{ border-color:var(--line); }
+tbody td input.cell:focus{ outline:none; border-color:var(--brass); background:var(--panel-2);}
+tbody td.remarks-cell input.cell{ width:130px; text-align:left; font-family:var(--body);}
+.rowbtn{ background:none; border:none; color:var(--ink-faint); padding:3px; border-radius:4px;}
+.rowbtn:hover{ color:var(--danger); background:var(--danger-bg); }
+.err-row{ background:var(--danger-bg) !important; }
+
+.flags{ display:flex; flex-direction:column; gap:8px; margin-top:10px;}
+.flag{ display:flex; gap:8px; align-items:flex-start; padding:9px 12px; border-radius:7px; font-size:12px; }
+.flag.bad{ background:var(--danger-bg); color:var(--danger); }
+.flag.warn{ background:var(--warn-bg); color:var(--warn); }
+.flag.ok{ background:var(--success-bg); color:var(--success); }
+
+.chart-box{ background:var(--panel-2); border:1px solid var(--line); border-radius:8px; padding:14px; height:360px; }
+
+.empty{ text-align:center; padding:50px 20px; color:var(--ink-faint); }
+.empty svg{ width:52px; height:52px; margin-bottom:12px; opacity:.5;}
+.empty .t{ font-weight:700; color:var(--ink-soft); margin-bottom:4px; }
+
+footer.sig{ text-align:center; padding:20px; font-family:var(--mono); font-size:10px; color:var(--ink-faint); letter-spacing:.5px;}
+
+/* project cards */
+.proj-card{ border:1px solid var(--line); border-radius:8px; padding:14px; background:var(--panel-2); display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;}
+.proj-card .name{ font-weight:700; font-size:13px; }
+.proj-card .meta{ font-family:var(--mono); font-size:10.5px; color:var(--ink-soft); margin-top:3px;}
+
+@media(max-width:900px){
+  .app{ grid-template-columns:1fr; }
+  .sidebar{ position:fixed; left:-260px; top:0; z-index:100; width:248px; transition:.25s; box-shadow:var(--shadow);}
+  .sidebar.open{ left:0; }
+  .menu-toggle{ display:inline-flex !important; }
+  .content{ padding:16px; }
+  .topbar{ padding:12px 14px; }
+}
+.menu-toggle{ display:none; }
+</style>
+</head>
+<body data-theme="light">
+<div class="app">
+
+  <!-- ============================= SIDEBAR ============================= -->
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 40 40" fill="none">
+        <circle cx="20" cy="20" r="18" fill="none" stroke="var(--brass)" stroke-width="2"/>
+        <circle cx="20" cy="20" r="3.4" fill="var(--brass)"/>
+        <line x1="20" y1="4" x2="20" y2="10" stroke="var(--brass)" stroke-width="2"/>
+        <line x1="20" y1="30" x2="20" y2="36" stroke="var(--brass)" stroke-width="2"/>
+        <line x1="4" y1="20" x2="10" y2="20" stroke="var(--brass)" stroke-width="2"/>
+        <line x1="30" y1="20" x2="36" y2="20" stroke="var(--brass)" stroke-width="2"/>
+      </svg>
+      <div class="brand-text">
+        <div class="t1">Auto Level<br>Calculator Pro</div>
+        <div class="t2">Survey Suite</div>
+      </div>
+    </div>
+
+    <div class="navgroup-label">Workspace</div>
+    <div class="navitem active" data-view="dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg> Dashboard</div>
+    <div class="navitem" data-view="entry"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg> Data Entry</div>
+    <div class="navitem" data-view="calc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="7" x2="16" y2="7"/><line x1="8" y1="12" x2="8" y2="12"/><line x1="12" y1="12" x2="12" y2="12"/><line x1="16" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="8" y2="16"/><line x1="12" y1="16" x2="12" y2="16"/><line x1="16" y1="16" x2="16" y2="16"/></svg> Calculations</div>
+    <div class="navitem" data-view="charts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-4"/></svg> Visualization</div>
+    <div class="navitem" data-view="reports"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="15" y2="17"/></svg> Reports</div>
+
+    <div class="navgroup-label">Manage</div>
+    <div class="navitem" data-view="projects"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2Z"/></svg> Projects</div>
+    <div class="navitem" data-view="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg> Settings</div>
+
+    <div class="sidebar-foot">AUTO LEVEL CALCULATOR PRO<br>v1.0 · precision ±0.001 m</div>
+  </aside>
+
+  <!-- ============================= MAIN ============================= -->
+  <div class="main">
+    <div class="topbar">
+      <div class="topbar-left">
+        <button class="btn icon menu-toggle" id="menuToggle"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>
+        <input class="proj-input" id="projName" value="Untitled Survey Project">
+        <span class="badge ok" id="statusBadge">DRAFT</span>
+      </div>
+      <div class="topbar-right">
+        <div class="bubble-level" id="bubbleLevel" title="Arithmetic check status"></div>
+        <div class="seg" id="unitSeg">
+          <button data-unit="m" class="active">m</button>
+          <button data-unit="ft">ft</button>
+        </div>
+        <button class="btn icon" id="themeToggle" title="Toggle theme">
+          <svg id="themeIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.2" y1="4.2" x2="5.6" y2="5.6"/><line x1="18.4" y1="18.4" x2="19.8" y2="19.8"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.2" y1="19.8" x2="5.6" y2="18.4"/><line x1="18.4" y1="5.6" x2="19.8" y2="4.2"/></svg>
+        </button>
+        <button class="btn primary small" id="saveProjectBtn">Save Project</button>
+      </div>
+    </div>
+
+    <div class="content">
+
+      <!-- ============================= DASHBOARD ============================= -->
+      <div class="view active" id="view-dashboard">
+        <div class="grid cols-4">
+          <div class="stat"><div class="label">Observations</div><div class="value" id="statObs">0</div><div class="sub">stations logged</div></div>
+          <div class="stat"><div class="label">Method</div><div class="value mono" id="statMethod" style="font-size:16px;">HI Method</div><div class="sub">calculation mode</div></div>
+          <div class="stat"><div class="label">Arithmetic Check</div><div class="value" id="statCheck">—</div><div class="sub" id="statCheckSub">no data yet</div></div>
+          <div class="stat"><div class="label">Closing Error</div><div class="value" id="statMisclose">—</div><div class="sub" id="statMiscloseSub">set a known closing RL</div></div>
+        </div>
+
+        <div class="panel" style="margin-top:20px;">
+          <div class="panel-head">
+            <div><div class="panel-title"><span class="num">01</span>Quick Start</div><div class="panel-sub">Set your starting benchmark and begin logging staff readings.</div></div>
+          </div>
+          <div class="grid cols-3">
+            <div>
+              <label class="field">Starting Benchmark RL</label>
+              <input class="input" type="number" step="0.001" id="startRL" value="100.000">
+            </div>
+            <div>
+              <label class="field">Reduction Method</label>
+              <select class="input" id="methodSelect">
+                <option value="hi">Height of Instrument (HI)</option>
+                <option value="rf">Rise & Fall</option>
+              </select>
+            </div>
+            <div>
+              <label class="field">Known Closing RL (optional)</label>
+              <input class="input" type="number" step="0.001" id="knownClosingRL" placeholder="e.g. 100.045">
+            </div>
+          </div>
+          <div style="margin-top:14px; display:flex; gap:10px; flex-wrap:wrap;">
+            <button class="btn primary" data-goto="entry">+ Go to Data Entry</button>
+            <button class="btn" data-goto="calc">Run Calculations →</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><div class="panel-title"><span class="num">02</span>Recent Observations</div></div>
+          <div id="dashPreview"></div>
+        </div>
+      </div>
+
+      <!-- ============================= DATA ENTRY ============================= -->
+      <div class="view" id="view-entry">
+        <div class="panel">
+          <div class="panel-head">
+            <div><div class="panel-title"><span class="num">01</span>Add Observation</div><div class="panel-sub">Enter BS / IS / FS staff readings. Mark benchmarks (BM) and change points (CP).</div></div>
+          </div>
+          <div class="grid cols-4">
+            <div><label class="field">Station / Point</label><input class="input" id="inStation" placeholder="e.g. BM1, CP1, 1"></div>
+            <div><label class="field">Backsight (BS)</label><input class="input" type="number" step="0.001" id="inBS" placeholder="0.000"></div>
+            <div><label class="field">Intermediate (IS)</label><input class="input" type="number" step="0.001" id="inIS" placeholder="0.000"></div>
+            <div><label class="field">Foresight (FS)</label><input class="input" type="number" step="0.001" id="inFS" placeholder="0.000"></div>
+          </div>
+          <div class="grid cols-4" style="margin-top:12px;">
+            <div><label class="field">Chainage (m)</label><input class="input" type="number" step="0.01" id="inChainage" placeholder="0.00"></div>
+            <div style="grid-column:span 2;"><label class="field">Remarks</label><input class="input" id="inRemarks" placeholder="e.g. TBM near gate"></div>
+            <div>
+              <label class="field">Point Type</label>
+              <select class="input" id="inType"><option value="">Standard</option><option value="BM">Benchmark (BM)</option><option value="CP">Change Point (CP)</option></select>
+            </div>
+          </div>
+          <div style="margin-top:14px; display:flex; gap:10px;">
+            <button class="btn primary" id="addObsBtn">+ Add Observation</button>
+            <button class="btn ghost" id="clearFormBtn">Clear Form</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <div><div class="panel-title"><span class="num">02</span>Import / Export</div><div class="panel-sub">Bring in field data from CSV or Excel, or export your current dataset.</div></div>
+          </div>
+          <div class="row-flex">
+            <button class="btn" id="importCsvBtn">Import CSV</button>
+            <button class="btn" id="importXlsxBtn">Import Excel (.xlsx)</button>
+            <button class="btn" id="exportCsvBtn">Export CSV</button>
+            <button class="btn" id="exportXlsxBtn">Export Excel</button>
+            <button class="btn" id="downloadTemplateBtn">Download Template</button>
+            <input type="file" id="fileInput" accept=".csv,.xlsx,.xls" style="display:none;">
+          </div>
+          <div class="panel-sub" style="margin-top:10px;">Expected columns: <span class="mono">Station, BS, IS, FS, Chainage, Remarks, Type</span></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <div><div class="panel-title"><span class="num">03</span>Observation Log</div><div class="panel-sub" id="obsCountSub">0 rows</div></div>
+            <input class="input" style="max-width:220px;" id="searchObs" placeholder="Search station / remarks…">
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr>
+                <th class="left">Station</th><th>BS</th><th>IS</th><th>FS</th><th>Chainage</th><th class="left">Remarks</th><th></th>
+              </tr></thead>
+              <tbody id="entryTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============================= CALCULATIONS ============================= -->
+      <div class="view" id="view-calc">
+        <div class="panel">
+          <div class="panel-head">
+            <div><div class="panel-title"><span class="num">01</span>Level Book — Computed</div><div class="panel-sub">Reduced Levels, HI / Rise & Fall, and checks computed automatically.</div></div>
+            <button class="btn primary small" id="recalcBtn">↻ Recalculate</button>
+          </div>
+          <div class="table-wrap">
+            <table id="calcTable">
+              <thead><tr id="calcTableHead"></tr></thead>
+              <tbody id="calcTableBody"></tbody>
+            </table>
+          </div>
+          <div class="flags" id="errorFlags"></div>
+        </div>
+
+        <div class="grid cols-3">
+          <div class="panel">
+            <div class="panel-title" style="margin-bottom:10px;"><span class="num">02</span>Arithmetic Check</div>
+            <div class="mono" style="font-size:12.5px; line-height:1.9;" id="arithCheckBox"></div>
+          </div>
+          <div class="panel">
+            <div class="panel-title" style="margin-bottom:10px;"><span class="num">03</span>Closing Error</div>
+            <div class="mono" style="font-size:12.5px; line-height:1.9;" id="miscloseBox"></div>
+          </div>
+          <div class="panel">
+            <div class="panel-title" style="margin-bottom:10px;"><span class="num">04</span>Adjustment</div>
+            <div class="mono" style="font-size:12.5px; line-height:1.9;" id="adjustBox"></div>
+            <button class="btn small" style="margin-top:10px;" id="applyAdjustBtn">Apply Correction to RLs</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============================= CHARTS ============================= -->
+      <div class="view" id="view-charts">
+        <div class="grid cols-2">
+          <div class="panel"><div class="panel-title" style="margin-bottom:10px;"><span class="num">01</span>Chainage vs Reduced Level</div><div class="chart-box"><canvas id="chartChainageRL"></canvas></div></div>
+          <div class="panel"><div class="panel-title" style="margin-bottom:10px;"><span class="num">02</span>Longitudinal Profile</div><div class="chart-box"><canvas id="chartProfile"></canvas></div></div>
+          <div class="panel"><div class="panel-title" style="margin-bottom:10px;"><span class="num">03</span>Elevation by Station</div><div class="chart-box"><canvas id="chartElevation"></canvas></div></div>
+          <div class="panel"><div class="panel-title" style="margin-bottom:10px;"><span class="num">04</span>Cross-Section Profile</div><div class="chart-box"><canvas id="chartCross"></canvas></div></div>
+        </div>
+      </div>
+
+      <!-- ============================= REPORTS ============================= -->
+      <div class="view" id="view-reports">
+        <div class="panel">
+          <div class="panel-head"><div><div class="panel-title"><span class="num">01</span>Project Summary</div></div></div>
+          <div class="grid cols-4" id="reportSummary"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head">
+            <div><div class="panel-title"><span class="num">02</span>Generate Report</div><div class="panel-sub">Print-ready level book with full computation trail.</div></div>
+            <div class="row-flex">
+              <button class="btn primary" id="exportPdfBtn">Export PDF</button>
+              <button class="btn" id="printBtn">Print</button>
+              <button class="btn" id="exportReportCsvBtn">Export CSV</button>
+              <button class="btn" id="exportReportXlsxBtn">Export Excel</button>
+            </div>
+          </div>
+          <div class="panel-sub">Includes: level book table, arithmetic check, closing error, and adjustment notes.</div>
+        </div>
+      </div>
+
+      <!-- ============================= PROJECTS ============================= -->
+      <div class="view" id="view-projects">
+        <div class="panel">
+          <div class="panel-head">
+            <div><div class="panel-title"><span class="num">01</span>Saved Projects</div><div class="panel-sub">Stored locally on this device — works fully offline.</div></div>
+            <button class="btn primary small" id="newProjectBtn">+ New Project</button>
+          </div>
+          <div id="projectsList"></div>
+        </div>
+      </div>
+
+      <!-- ============================= SETTINGS ============================= -->
+      <div class="view" id="view-settings">
+        <div class="panel">
+          <div class="panel-title" style="margin-bottom:14px;"><span class="num">01</span>Preferences</div>
+          <div class="grid cols-3">
+            <div>
+              <label class="field">Display Units</label>
+              <select class="input" id="settingsUnit"><option value="m">Meters (m)</option><option value="ft">Feet (ft)</option></select>
+            </div>
+            <div>
+              <label class="field">Decimal Precision</label>
+              <select class="input" id="settingsPrecision"><option value="3">0.001 (mm)</option><option value="2">0.01 (cm)</option><option value="4">0.0001</option></select>
+            </div>
+            <div>
+              <label class="field">Auto-Save</label>
+              <select class="input" id="settingsAutosave"><option value="on">Enabled</option><option value="off">Disabled</option></select>
+            </div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-title" style="margin-bottom:10px;"><span class="num">02</span>Data</div>
+          <div class="row-flex">
+            <button class="btn" id="wipeDataBtn">Clear Current Observations</button>
+            <button class="btn" id="exportAllBtn">Export Full Backup (JSON)</button>
+            <button class="btn" id="importAllBtn">Import Backup (JSON)</button>
+            <input type="file" id="jsonFileInput" accept=".json" style="display:none;">
+          </div>
+        </div>
+      </div>
+
+    </div>
+    <footer class="sig">△ AUTO LEVEL CALCULATOR PRO — PRECISION SURVEY REDUCTION SUITE — OFFLINE READY</footer>
+  </div>
+</div>
+
+<script>
+/* =====================================================================
+   AUTO LEVEL CALCULATOR PRO — APPLICATION LOGIC
+   Clean-architecture-inspired layering within a single file:
+   - DataLayer   : persistence (localStorage acting as offline datastore)
+   - Domain      : survey calculation engine (pure functions)
+   - Services    : import/export, charts, pdf
+   - UI          : DOM rendering & event wiring
+   ===================================================================== */
+
+/* ------------------------------- DataLayer ------------------------------- */
+const DataLayer = (() => {
+  const KEY_PROJECTS = 'alcpro_projects_v1';
+  const KEY_CURRENT = 'alcpro_current_v1';
+  const KEY_SETTINGS = 'alcpro_settings_v1';
+
+  function loadProjects(){ try{ return JSON.parse(localStorage.getItem(KEY_PROJECTS)) || {}; }catch(e){ return {}; } }
+  function saveProjects(p){ localStorage.setItem(KEY_PROJECTS, JSON.stringify(p)); }
+  function loadCurrent(){ try{ return JSON.parse(localStorage.getItem(KEY_CURRENT)); }catch(e){ return null; } }
+  function saveCurrent(state){ localStorage.setItem(KEY_CURRENT, JSON.stringify(state)); }
+  function loadSettings(){ try{ return JSON.parse(localStorage.getItem(KEY_SETTINGS)) || {unit:'m',precision:3,autosave:'on',theme:'light'}; }catch(e){ return {unit:'m',precision:3,autosave:'on',theme:'light'}; } }
+  function saveSettings(s){ localStorage.setItem(KEY_SETTINGS, JSON.stringify(s)); }
+
+  return { loadProjects, saveProjects, loadCurrent, saveCurrent, loadSettings, saveSettings };
+})();
+
+/* ------------------------------- Domain: Survey Engine ------------------------------- */
+const SurveyEngine = (() => {
+  const TOL = 0.0015; // tolerance for arithmetic check, meters
+
+  // Core reduction: computes RL for every row using the rise & fall relationship,
+  // which is mathematically identical regardless of presentation method.
+  function reduceLevels(observations, startRL){
+    const rows = observations.map(o => ({...o, RL:null, HI:null, rise:null, fall:null, errors:[]}));
+    if(rows.length === 0) return rows;
+
+    let lastReading = null, lastRL = startRL;
+    rows[0].RL = startRL;
+    if(rows[0].bs != null){
+      rows[0].HI = round(startRL + rows[0].bs);
+      lastReading = rows[0].bs;
+      lastRL = startRL;
+    } else {
+      rows[0].errors.push('First station should have a Backsight (BS) reading from the benchmark.');
+      lastReading = 0; lastRL = startRL;
+    }
+
+    for(let i=1;i<rows.length;i++){
+      const r = rows[i];
+      const value = (r.fs != null) ? r.fs : r.is;
+      if(value == null){
+        r.errors.push('Row has no IS or FS reading — cannot reduce level.');
+        r.RL = lastRL;
+        continue;
+      }
+      const diff = round(lastReading - value);
+      if(diff >= 0){ r.rise = diff; r.fall = null; }
+      else { r.fall = round(-diff); r.rise = null; }
+      r.RL = round(lastRL + (r.rise||0) - (r.fall||0));
+
+      if(r.bs != null){
+        r.HI = round(r.RL + r.bs);
+        lastReading = r.bs;
+        lastRL = r.RL;
+        if(r.fs == null) r.errors.push('Change point marked but missing Foresight (FS).');
+      } else {
+        lastReading = value;
+        lastRL = r.RL;
+      }
+    }
+
+    // forward-fill HI for intermediate / non-BS rows (for HI-method display)
+    let currentHI = rows[0].HI;
+    for(let i=0;i<rows.length;i++){
+      const r = rows[i];
+      if(r.bs != null && r.HI != null){ currentHI = r.HI; }
+      else { r.HI = currentHI; }
+    }
+
+    // basic validation flags
+    rows.forEach((r,idx) => {
+      if(r.bs!=null && r.bs<0) r.errors.push('Negative BS reading.');
+      if(r.is!=null && r.is<0) r.errors.push('Negative IS reading.');
+      if(r.fs!=null && r.fs<0) r.errors.push('Negative FS reading.');
+      if(r.bs==null && r.is==null && r.fs==null) r.errors.push('Empty row — no readings entered.');
+      if(r.bs!=null && r.is!=null) r.errors.push('BS and IS should not both be recorded on the same station.');
+    });
+
+    return rows;
+  }
+
+  function summarize(rows, startRL){
+    const sumBS = sumField(rows,'bs');
+    const sumIS = sumField(rows,'is');
+    const sumFS = sumField(rows,'fs');
+    const sumRise = sumField(rows,'rise');
+    const sumFall = sumField(rows,'fall');
+    const firstRL = rows.length? rows[0].RL : startRL;
+    const lastRL = rows.length? rows[rows.length-1].RL : startRL;
+    const diffRL = round(lastRL - firstRL);
+
+    const checkBSFS = round(sumBS - sumFS);
+    const checkRiseFall = round(sumRise - sumFall);
+    const arithmeticOk = Math.abs(checkBSFS - diffRL) <= TOL && Math.abs(checkRiseFall - diffRL) <= TOL;
+
+    return { sumBS, sumIS, sumFS, sumRise, sumFall, firstRL, lastRL, diffRL, checkBSFS, checkRiseFall, arithmeticOk };
+  }
+
+  function misclosure(rows, knownClosingRL){
+    if(knownClosingRL == null || !rows.length) return null;
+    const computed = rows[rows.length-1].RL;
+    const error = round(computed - knownClosingRL);
+    const n = rows.length - 1; // number of instrument moves / correction intervals
+    const correctionPerStation = n>0 ? round(-error/n) : 0;
+    return { computed, known:knownClosingRL, error, correctionPerStation, stations:n };
+  }
+
+  function applyAdjustment(rows, misc){
+    if(!misc) return rows;
+    const n = rows.length - 1;
+    return rows.map((r,i) => {
+      if(i===0) return {...r, adjRL:r.RL};
+      const cumulative = round((misc.correctionPerStation) * i);
+      return {...r, adjRL: round(r.RL + cumulative)};
+    });
+  }
+
+  function sumField(rows, field){ return round(rows.reduce((s,r)=> s + (r[field]!=null? r[field]:0), 0)); }
+  function round(v){ return Math.round(v*1e6)/1e6; }
+
+  return { reduceLevels, summarize, misclosure, applyAdjustment, TOL };
+})();
+
+/* ------------------------------- Unit conversion ------------------------------- */
+const Units = {
+  M_TO_FT: 3.280839895,
+  convert(value, from, to){
+    if(value==null || isNaN(value)) return value;
+    if(from===to) return value;
+    if(from==='m' && to==='ft') return value*this.M_TO_FT;
+    if(from==='ft' && to==='m') return value/this.M_TO_FT;
+    return value;
+  }
+};
+
+/* ------------------------------- App State ------------------------------- */
+const state = {
+  projectId: 'proj_' + Date.now(),
+  projectName: 'Untitled Survey Project',
+  unit: 'm',
+  precision: 3,
+  theme: 'light',
+  method: 'hi',
+  startRL: 100.000,
+  knownClosingRL: null,
+  autosave: 'on',
+  observations: [] // {id, station, bs, is, fs, chainage, remarks, type}
+};
+
+let computed = [];
+let summary = null;
+let misc = null;
+
+function uid(){ return 'o_' + Math.random().toString(36).slice(2,9); }
+function fmt(v){ return (v==null || isNaN(v)) ? '—' : Number(v).toFixed(state.precision); }
+function displayVal(v){ if(v==null) return null; return Units.convert(v,'m',state.unit); }
+
+/* ------------------------------- Rendering ------------------------------- */
+function recompute(){
+  computed = SurveyEngine.reduceLevels(state.observations, state.startRL);
+  summary = SurveyEngine.summarize(computed, state.startRL);
+  misc = SurveyEngine.misclosure(computed, state.knownClosingRL);
+  renderAll();
+  if(state.autosave==='on') persistCurrent();
+}
+
+function persistCurrent(){ DataLayer.saveCurrent(state); }
+
+function renderAll(){
+  renderDashboard();
+  renderEntryTable();
+  renderCalcTable();
+  renderChecks();
+  renderCharts();
+  renderReports();
+  updateTopbar();
+}
+
+/* ---- Topbar / bubble level ---- */
+function updateTopbar(){
+  document.getElementById('projName').value = state.projectName;
+  document.getElementById('statusBadge').textContent = state.observations.length ? 'ACTIVE' : 'DRAFT';
+  const ok = summary ? summary.arithmeticOk : true;
+  const badge = document.getElementById('statusBadge');
+  badge.className = 'badge ' + (state.observations.length===0 ? 'warn' : (ok ? 'ok' : 'bad'));
+  badge.textContent = state.observations.length===0 ? 'DRAFT' : (ok ? 'BALANCED' : 'CHECK ERROR');
+  renderBubble(ok);
+}
+function renderBubble(ok){
+  const offset = ok ? 0 : 6; // bubble drifts off-center when check fails
+  const cx = 32 + offset;
+  document.getElementById('bubbleLevel').innerHTML = `
+    <svg viewBox="0 0 64 34">
+      <rect x="1" y="1" width="62" height="32" rx="16" fill="none" stroke="var(--line)" stroke-width="2"/>
+      <line x1="32" y1="4" x2="32" y2="30" stroke="var(--line)" stroke-width="1"/>
+      <circle cx="${cx}" cy="17" r="8" fill="${ok?'var(--success)':'var(--danger)'}" opacity="0.85"/>
+      <circle cx="${cx}" cy="17" r="3" fill="white" opacity="0.6"/>
+    </svg>`;
+}
+
+/* ---- Dashboard ---- */
+function renderDashboard(){
+  document.getElementById('statObs').textContent = state.observations.length;
+  document.getElementById('statMethod').textContent = state.method==='hi' ? 'HI Method' : 'Rise & Fall';
+  document.getElementById('startRL').value = state.startRL;
+  document.getElementById('methodSelect').value = state.method;
+  document.getElementById('knownClosingRL').value = state.knownClosingRL ?? '';
+
+  const checkEl = document.getElementById('statCheck');
+  const checkSub = document.getElementById('statCheckSub');
+  if(!state.observations.length){ checkEl.textContent='—'; checkEl.className='value'; checkSub.textContent='no data yet'; }
+  else if(summary.arithmeticOk){ checkEl.textContent='PASS'; checkEl.className='value ok'; checkSub.textContent='ΣBS−ΣFS = ΔRL confirmed'; }
+  else { checkEl.textContent='FAIL'; checkEl.className='value bad'; checkSub.textContent='mismatch — see Calculations'; }
+
+  const mEl = document.getElementById('statMisclose');
+  const mSub = document.getElementById('statMiscloseSub');
+  if(!misc){ mEl.textContent='—'; mEl.className='value'; mSub.textContent='set a known closing RL'; }
+  else{
+    mEl.textContent = (misc.error>=0?'+':'') + fmt(displayVal(misc.error)) + ' ' + state.unit;
+    mEl.className = 'value ' + (Math.abs(misc.error) <= SurveyEngine.TOL ? 'ok':'bad');
+    mSub.textContent = Math.abs(misc.error) <= SurveyEngine.TOL ? 'within tolerance' : 'exceeds tolerance — adjust';
+  }
+
+  const preview = document.getElementById('dashPreview');
+  if(!state.observations.length){
+    preview.innerHTML = emptyState('No observations yet', 'Add your first backsight from a benchmark to get started.');
+  } else {
+    const rows = computed.slice(-5).reverse();
+    preview.innerHTML = `<div class="table-wrap"><table><thead><tr>
+      <th class="left">Station</th><th>BS</th><th>IS</th><th>FS</th><th>RL</th></tr></thead><tbody>
+      ${rows.map(r=>`<tr><td class="left">${escapeHtml(r.station||'')}</td><td>${fmt(displayVal(r.bs))}</td><td>${fmt(displayVal(r.is))}</td><td>${fmt(displayVal(r.fs))}</td><td><strong>${fmt(displayVal(r.RL))}</strong></td></tr>`).join('')}
+      </tbody></table></div>`;
+  }
+}
+
+/* ---- Entry table ---- */
+function renderEntryTable(){
+  const body = document.getElementById('entryTableBody');
+  const q = (document.getElementById('searchObs').value||'').toLowerCase();
+  const filtered = state.observations.filter(o => !q || (o.station||'').toLowerCase().includes(q) || (o.remarks||'').toLowerCase().includes(q));
+  document.getElementById('obsCountSub').textContent = `${filtered.length} of ${state.observations.length} rows`;
+
+  if(!filtered.length){
+    body.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:30px; font-family:var(--body); color:var(--ink-faint);">No observations match.</td></tr>`;
+    return;
+  }
+  body.innerHTML = filtered.map(o => {
+    const cls = o.type==='BM' ? 'bm' : (o.type==='CP' ? 'cp' : '');
+    const tag = o.type==='BM' ? '<span class="tag">BM</span>' : (o.type==='CP' ? '<span class="tag">CP</span>' : '');
+    return `<tr class="${cls}" data-id="${o.id}">
+      <td class="left">${escapeHtml(o.station||'')}${tag}</td>
+      <td><input class="cell" data-field="bs" type="number" step="0.001" value="${o.bs ?? ''}"></td>
+      <td><input class="cell" data-field="is" type="number" step="0.001" value="${o.is ?? ''}"></td>
+      <td><input class="cell" data-field="fs" type="number" step="0.001" value="${o.fs ?? ''}"></td>
+      <td><input class="cell" data-field="chainage" type="number" step="0.01" value="${o.chainage ?? ''}"></td>
+      <td class="remarks-cell"><input class="cell" data-field="remarks" value="${escapeHtml(o.remarks||'')}"></td>
+      <td><button class="rowbtn" data-del="${o.id}" title="Delete"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button></td>
+    </tr>`;
+  }).join('');
+
+  body.querySelectorAll('input.cell').forEach(inp => {
+    inp.addEventListener('change', e => {
+      const id = e.target.closest('tr').dataset.id;
+      const field = e.target.dataset.field;
+      const obs = state.observations.find(o=>o.id===id);
+      if(!obs) return;
+      if(field==='remarks') obs[field] = e.target.value;
+      else obs[field] = e.target.value===''? null : parseFloat(e.target.value);
+      recompute();
+    });
+  });
+  body.querySelectorAll('[data-del]').forEach(btn => {
+    btn.addEventListener('click', e => {
+      const id = e.currentTarget.dataset.del;
+      state.observations = state.observations.filter(o=>o.id!==id);
+      recompute();
+    });
+  });
+}
+
+/* ---- Calculations table ---- */
+function renderCalcTable(){
+  const head = document.getElementById('calcTableHead');
+  const isHi = state.method==='hi';
+  head.innerHTML = `<th class="left">Station</th><th>BS</th><th>IS</th><th>FS</th>` +
+    (isHi ? `<th>HI</th>` : `<th>Rise</th><th>Fall</th>`) +
+    `<th>RL</th><th class="left">Remarks</th>`;
+
+  const body = document.getElementById('calcTableBody');
+  if(!computed.length){
+    body.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:30px; font-family:var(--body); color:var(--ink-faint);">Add observations to see computed levels.</td></tr>`;
+    return;
+  }
+  body.innerHTML = computed.map(r => {
+    const errRow = r.errors.length ? 'err-row' : '';
+    const tag = r.type==='BM' ? '<span class="tag">BM</span>' : (r.type==='CP' ? '<span class="tag">CP</span>' : '');
+    const cols = isHi
+      ? `<td>${fmt(displayVal(r.HI))}</td>`
+      : `<td>${r.rise!=null? fmt(displayVal(r.rise)) : '—'}</td><td>${r.fall!=null? fmt(displayVal(r.fall)) : '—'}</td>`;
+    return `<tr class="${errRow}">
+      <td class="left">${escapeHtml(r.station||'')}${tag}</td>
+      <td>${fmt(displayVal(r.bs))}</td><td>${fmt(displayVal(r.is))}</td><td>${fmt(displayVal(r.fs))}</td>
+      ${cols}
+      <td><strong>${fmt(displayVal(r.RL))}</strong></td>
+      <td class="left" style="font-family:var(--body);">${escapeHtml(r.remarks||'')}${r.errors.length? ' ⚠️':''}</td>
+    </tr>`;
+  }).join('');
+}
+
+/* ---- Checks / adjustment panels ---- */
+function renderChecks(){
+  const flagsEl = document.getElementById('errorFlags');
+  const flags = [];
+  computed.forEach(r => r.errors.forEach(msg => flags.push({type:'bad', text:`${r.station||'(row)'}: ${msg}`})));
+  if(summary && !summary.arithmeticOk) flags.push({type:'bad', text:'Arithmetic check failed — ΣBS−ΣFS does not equal last RL minus first RL.'});
+  if(summary && summary.arithmeticOk && computed.length) flags.push({type:'ok', text:'Arithmetic check passed — all reductions are internally consistent.'});
+  flagsEl.innerHTML = flags.map(f=>`<div class="flag ${f.type}">${f.type==='bad'?'⚠️':'✓'} ${f.text}</div>`).join('') ||
+    `<div class="flag ok">No issues detected.</div>`;
+
+  const arith = document.getElementById('arithCheckBox');
+  if(!summary){ arith.innerHTML = 'No data.'; }
+  else {
+    arith.innerHTML = `ΣBS  = ${fmt(displayVal(summary.sumBS))}\nΣIS  = ${fmt(displayVal(summary.sumIS))}\nΣFS  = ${fmt(displayVal(summary.sumFS))}\n\nΣBS − ΣFS = ${fmt(displayVal(summary.checkBSFS))}\nLast RL − First RL = ${fmt(displayVal(summary.diffRL))}\n\nΣRise = ${fmt(displayVal(summary.sumRise))}\nΣFall = ${fmt(displayVal(summary.sumFall))}\nΣRise − ΣFall = ${fmt(displayVal(summary.checkRiseFall))}\n\nStatus: ${summary.arithmeticOk? '✔ MATCH':'✘ MISMATCH'}`.replace(/\n/g,'<br>');
+  }
+
+  const mBox = document.getElementById('miscloseBox');
+  if(!misc){ mBox.innerHTML = 'Enter a known closing RL on the Dashboard to compute misclosure.'; }
+  else {
+    mBox.innerHTML = `Computed last RL = ${fmt(displayVal(misc.computed))}\nKnown closing RL = ${fmt(displayVal(misc.known))}\n\nClosing Error = ${(misc.error>=0?'+':'')+fmt(displayVal(misc.error))} ${state.unit}\n\nStatus: ${Math.abs(misc.error)<=SurveyEngine.TOL? '✔ within tolerance (±0.0015 m)':'✘ exceeds tolerance'}`.replace(/\n/g,'<br>');
+  }
+
+  const aBox = document.getElementById('adjustBox');
+  if(!misc){ aBox.innerHTML = 'No misclosure to distribute.'; }
+  else {
+    aBox.innerHTML = `Correction is distributed equally across ${misc.stations} station interval(s).\n\nCorrection / station = ${(misc.correctionPerStation>=0?'+':'')+fmt(displayVal(misc.correctionPerStation))} ${state.unit}\n\nApply to write adjusted RLs into the level book.`.replace(/\n/g,'<br>');
+  }
+}
+
+/* ---- Charts ---- */
+let charts = {};
+function renderCharts(){
+  const labels = computed.map(r => r.chainage!=null ? String(r.chainage) : (r.station||''));
+  const rls = computed.map(r => displayVal(r.RL));
+
+  mkChart('chartChainageRL', 'line', {
+    labels, datasets:[{ label:`RL (${state.unit})`, data: rls, borderColor:getCss('--brass'), backgroundColor:getCss('--brass')+'33', tension:.25, pointRadius:3, fill:true }]
+  }, {x:{title:{display:true,text:'Chainage / Station'}}, y:{title:{display:true,text:`RL (${state.unit})`}}});
+
+  mkChart('chartProfile', 'line', {
+    labels, datasets:[{ label:'Ground Profile', data: rls, borderColor:getCss('--ink'), backgroundColor:'transparent', tension:.3, pointRadius:2 }]
+  }, {x:{title:{display:true,text:'Chainage'}}, y:{title:{display:true,text:`Elevation (${state.unit})`}}});
+
+  mkChart('chartElevation', 'bar', {
+    labels: computed.map(r=>r.station||''), datasets:[{ label:'RL', data: rls, backgroundColor: computed.map(r=> r.errors.length? getCss('--danger'):getCss('--brass')) }]
+  }, {x:{},y:{title:{display:true,text:`RL (${state.unit})`}}});
+
+  mkChart('chartCross', 'line', {
+    labels, datasets:[{ label:'Cross-Section', data: rls, borderColor:getCss('--success'), backgroundColor:getCss('--success')+'22', fill:true, stepped:false, tension:.15 }]
+  }, {x:{title:{display:true,text:'Offset / Station'}}, y:{title:{display:true,text:`Elevation (${state.unit})`}}});
+}
+function mkChart(id, type, data, scales){
+  const ctx = document.getElementById(id);
+  if(!ctx) return;
+  if(charts[id]) charts[id].destroy();
+  charts[id] = new Chart(ctx, { type, data, options:{ responsive:true, maintainAspectRatio:false,
+    plugins:{ legend:{display:false} }, scales } });
+}
+function getCss(varName){ return getComputedStyle(document.documentElement).getPropertyValue(varName).trim() || '#AD7A2E'; }
+
+/* ---- Reports ---- */
+function renderReports(){
+  const el = document.getElementById('reportSummary');
+  if(!summary){ el.innerHTML = emptyState('No data to report', 'Add observations first.'); return; }
+  el.innerHTML = `
+    <div class="stat"><div class="label">Total Stations</div><div class="value">${computed.length}</div></div>
+    <div class="stat"><div class="label">Start RL</div><div class="value">${fmt(displayVal(summary.firstRL))}</div></div>
+    <div class="stat"><div class="label">End RL</div><div class="value">${fmt(displayVal(summary.lastRL))}</div></div>
+    <div class="stat"><div class="label">Arithmetic Check</div><div class="value ${summary.arithmeticOk?'ok':'bad'}">${summary.arithmeticOk?'PASS':'FAIL'}</div></div>
+  `;
+}
+
+function emptyState(title, sub){
+  return `<div class="empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/></svg><div class="t">${title}</div><div>${sub}</div></div>`;
+}
+function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+/* =====================================================================
+   EVENT WIRING
+   ===================================================================== */
+document.addEventListener('DOMContentLoaded', init);
+
+function init(){
+  // restore settings/project
+  const settings = DataLayer.loadSettings();
+  state.unit = settings.unit || 'm';
+  state.precision = settings.precision || 3;
+  state.autosave = settings.autosave || 'on';
+  applyTheme(settings.theme || 'light');
+
+  const saved = DataLayer.loadCurrent();
+  if(saved){ Object.assign(state, saved); }
+
+  document.getElementById('settingsUnit').value = state.unit;
+  document.getElementById('settingsPrecision').value = state.precision;
+  document.getElementById('settingsAutosave').value = state.autosave;
+  document.querySelectorAll('#unitSeg button').forEach(b=> b.classList.toggle('active', b.dataset.unit===state.unit));
+
+  wireNav();
+  wireTopbar();
+  wireEntry();
+  wireCalc();
+  wireReports();
+  wireProjects();
+  wireSettings();
+
+  recompute();
+}
+
+function wireNav(){
+  document.querySelectorAll('.navitem[data-view]').forEach(el => {
+    el.addEventListener('click', () => switchView(el.dataset.view));
+  });
+  document.querySelectorAll('[data-goto]').forEach(el=>{
+    el.addEventListener('click', ()=> switchView(el.dataset.goto));
+  });
+  document.getElementById('menuToggle').addEventListener('click', ()=> document.getElementById('sidebar').classList.toggle('open'));
+}
+function switchView(view){
+  document.querySelectorAll('.navitem[data-view]').forEach(n=> n.classList.toggle('active', n.dataset.view===view));
+  document.querySelectorAll('.view').forEach(v=> v.classList.toggle('active', v.id==='view-'+view));
+  document.getElementById('sidebar').classList.remove('open');
+  if(view==='projects') renderProjectsList();
+}
+
+function wireTopbar(){
+  document.getElementById('projName').addEventListener('change', e=>{ state.projectName=e.target.value; persistCurrent(); });
+  document.getElementById('themeToggle').addEventListener('click', ()=>{
+    applyTheme(state.theme==='light'?'dark':'light');
+    const s = DataLayer.loadSettings(); s.theme = state.theme; DataLayer.saveSettings(s);
+    renderCharts();
+  });
+  document.querySelectorAll('#unitSeg button').forEach(b=>{
+    b.addEventListener('click', ()=>{
+      state.unit = b.dataset.unit;
+      document.querySelectorAll('#unitSeg button').forEach(x=>x.classList.toggle('active', x===b));
+      const s = DataLayer.loadSettings(); s.unit = state.unit; DataLayer.saveSettings(s);
+      document.getElementById('settingsUnit').value = state.unit;
+      renderAll();
+    });
+  });
+  document.getElementById('saveProjectBtn').addEventListener('click', saveCurrentProject);
+  document.getElementById('startRL').addEventListener('change', e=>{ state.startRL = parseFloat(e.target.value)||0; recompute(); });
+  document.getElementById('methodSelect').addEventListener('change', e=>{ state.method = e.target.value; recompute(); });
+  document.getElementById('knownClosingRL').addEventListener('change', e=>{ state.knownClosingRL = e.target.value===''? null : parseFloat(e.target.value); recompute(); });
+}
+function applyTheme(t){
+  state.theme = t;
+  document.body.setAttribute('data-theme', t);
+  document.getElementById('themeIcon').innerHTML = t==='light'
+    ? '<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.2" y1="4.2" x2="5.6" y2="5.6"/><line x1="18.4" y1="18.4" x2="19.8" y2="19.8"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.2" y1="19.8" x2="5.6" y2="18.4"/><line x1="18.4" y1="5.6" x2="19.8" y2="4.2"/>'
+    : '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>';
+  if(computed && computed.length) renderCharts();
+}
+
+function wireEntry(){
+  document.getElementById('addObsBtn').addEventListener('click', ()=>{
+    const station = document.getElementById('inStation').value.trim();
+    const bs = parseNum('inBS'), is = parseNum('inIS'), fs = parseNum('inFS'), ch = parseNum('inChainage');
+    const remarks = document.getElementById('inRemarks').value.trim();
+    const type = document.getElementById('inType').value;
+    if(!station){ alert('Please enter a station / point name.'); return; }
+    if(bs==null && is==null && fs==null){ alert('Enter at least one of BS / IS / FS.'); return; }
+    state.observations.push({ id:uid(), station,
+      bs: bs!=null? Units.convert(bs,state.unit,'m'):null,
+      is: is!=null? Units.convert(is,state.unit,'m'):null,
+      fs: fs!=null? Units.convert(fs,state.unit,'m'):null,
+      chainage: ch, remarks, type });
+    ['inStation','inBS','inIS','inFS','inChainage','inRemarks'].forEach(id=> document.getElementById(id).value='');
+    document.getElementById('inType').value='';
+    recompute();
+  });
+  document.getElementById('clearFormBtn').addEventListener('click', ()=>{
+    ['inStation','inBS','inIS','inFS','inChainage','inRemarks'].forEach(id=> document.getElementById(id).value='');
+    document.getElementById('inType').value='';
+  });
+  document.getElementById('searchObs').addEventListener('input', renderEntryTable);
+
+  document.getElementById('importCsvBtn').addEventListener('click', ()=> triggerFile('.csv'));
+  document.getElementById('importXlsxBtn').addEventListener('click', ()=> triggerFile('.xlsx,.xls'));
+  document.getElementById('fileInput').addEventListener('change', handleFileImport);
+  document.getElementById('exportCsvBtn').addEventListener('click', exportCsv);
+  document.getElementById('exportXlsxBtn').addEventListener('click', exportXlsx);
+  document.getElementById('downloadTemplateBtn').addEventListener('click', downloadTemplate);
+}
+function parseNum(id){ const v = document.getElementById(id).value; return v===''? null : parseFloat(v); }
+
+function triggerFile(accept){
+  const inp = document.getElementById('fileInput');
+  inp.setAttribute('accept', accept);
+  inp.click();
+}
+function handleFileImport(e){
+  const file = e.target.files[0];
+  if(!file) return;
+  const ext = file.name.split('.').pop().toLowerCase();
+  if(ext==='csv'){
+    const reader = new FileReader();
+    reader.onload = ev => importRows(parseCsv(ev.target.result));
+    reader.readAsText(file);
+  } else {
+    const reader = new FileReader();
+    reader.onload = ev => {
+      const wb = XLSX.read(ev.target.result, {type:'array'});
+      const sheet = wb.Sheets[wb.SheetNames[0]];
+      const json = XLSX.utils.sheet_to_json(sheet, {defval:''});
+      importRows(json.map(r=>({Station:r.Station||r.station, BS:r.BS||r.bs, IS:r.IS||r.is, FS:r.FS||r.fs, Chainage:r.Chainage||r.chainage, Remarks:r.Remarks||r.remarks, Type:r.Type||r.type})));
+    };
+    reader.readAsArrayBuffer(file);
+  }
+  e.target.value = '';
+}
+function parseCsv(text){
+  const lines = text.split(/\r?\n/).filter(l=>l.trim()!=='');
+  if(!lines.length) return [];
+  const headers = lines[0].split(',').map(h=>h.trim());
+  return lines.slice(1).map(line => {
+    const cells = line.split(',');
+    const row = {};
+    headers.forEach((h,i)=> row[h] = (cells[i]!==undefined? cells[i].trim() : ''));
+    return row;
+  });
+}
+function importRows(rows){
+  let count = 0;
+  rows.forEach(row => {
+    const station = row.Station || row.station;
+    if(!station) return;
+    state.observations.push({
+      id: uid(), station: String(station),
+      bs: numOrNull(row.BS), is: numOrNull(row.IS), fs: numOrNull(row.FS),
+      chainage: numOrNull(row.Chainage), remarks: row.Remarks||'', type: row.Type||''
+    });
+    count++;
+  });
+  recompute();
+  alert(`Imported ${count} observation(s).`);
+}
+function numOrNull(v){ if(v===undefined||v===null||v==='') return null; const n = parseFloat(v); return isNaN(n)? null : n; }
+
+function exportCsv(){
+  const rows = [['Station','BS','IS','FS','Chainage','Remarks','Type']];
+  state.observations.forEach(o=> rows.push([o.station, o.bs??'', o.is??'', o.fs??'', o.chainage??'', o.remarks||'', o.type||'']));
+  downloadBlob(rows.map(r=>r.join(',')).join('\n'), `${state.projectName.replace(/\s+/g,'_')}_observations.csv`, 'text/csv');
+}
+function exportXlsx(){
+  const data = state.observations.map(o=> ({Station:o.station, BS:o.bs, IS:o.is, FS:o.fs, Chainage:o.chainage, Remarks:o.remarks, Type:o.type}));
+  const ws = XLSX.utils.json_to_sheet(data);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Observations');
+  XLSX.writeFile(wb, `${state.projectName.replace(/\s+/g,'_')}_observations.xlsx`);
+}
+function downloadTemplate(){
+  const rows = [['Station','BS','IS','FS','Chainage','Remarks','Type'],
+    ['BM1','1.250','','','0','Start benchmark','BM'],
+    ['1','','1.680','','20','',''],
+    ['CP1','1.505','','2.870','40','Change point','CP'],
+    ['2','','0.945','','60','','']];
+  downloadBlob(rows.map(r=>r.join(',')).join('\n'), 'level_data_template.csv', 'text/csv');
+}
+function downloadBlob(content, filename, type){
+  const blob = new Blob([content], {type});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href=url; a.download=filename; a.click();
+  URL.revokeObjectURL(url);
+}
+
+function wireCalc(){
+  document.getElementById('recalcBtn').addEventListener('click', recompute);
+  document.getElementById('applyAdjustBtn').addEventListener('click', ()=>{
+    if(!misc){ alert('Set a known closing RL first (Dashboard).'); return; }
+    const adjusted = SurveyEngine.applyAdjustment(computed, misc);
+    adjusted.forEach((r,i)=>{ if(state.observations[i]) state.observations[i]._adjNote = true; });
+    computed = adjusted.map(r=>({...r, RL:r.adjRL}));
+    renderCalcTable(); renderCharts();
+    alert('Correction applied. Adjusted RLs now shown in the level book (recalculating will restore raw values).');
+  });
+}
+
+function wireReports(){
+  document.getElementById('exportPdfBtn').addEventListener('click', exportPdf);
+  document.getElementById('printBtn').addEventListener('click', ()=> window.print());
+  document.getElementById('exportReportCsvBtn').addEventListener('click', exportCalcCsv);
+  document.getElementById('exportReportXlsxBtn').addEventListener('click', exportCalcXlsx);
+}
+function exportCalcCsv(){
+  const head = state.method==='hi' ? ['Station','BS','IS','FS','HI','RL','Remarks'] : ['Station','BS','IS','FS','Rise','Fall','RL','Remarks'];
+  const rows = [head];
+  computed.forEach(r=>{
+    const row = state.method==='hi'
+      ? [r.station, r.bs??'', r.is??'', r.fs??'', r.HI??'', r.RL??'', r.remarks||'']
+      : [r.station, r.bs??'', r.is??'', r.fs??'', r.rise??'', r.fall??'', r.RL??'', r.remarks||''];
+    rows.push(row);
+  });
+  downloadBlob(rows.map(r=>r.join(',')).join('\n'), `${state.projectName.replace(/\s+/g,'_')}_levelbook.csv`, 'text/csv');
+}
+function exportCalcXlsx(){
+  const data = computed.map(r=> state.method==='hi'
+    ? {Station:r.station, BS:r.bs, IS:r.is, FS:r.fs, HI:r.HI, RL:r.RL, Remarks:r.remarks}
+    : {Station:r.station, BS:r.bs, IS:r.is, FS:r.fs, Rise:r.rise, Fall:r.fall, RL:r.RL, Remarks:r.remarks});
+  const ws = XLSX.utils.json_to_sheet(data);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Level Book');
+  XLSX.writeFile(wb, `${state.projectName.replace(/\s+/g,'_')}_levelbook.xlsx`);
+}
+function exportPdf(){
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+  doc.setFont('helvetica','bold'); doc.setFontSize(16);
+  doc.text('Auto Level Calculator Pro', 14, 16);
+  doc.setFontSize(11); doc.setFont('helvetica','normal');
+  doc.text(`Project: ${state.projectName}`, 14, 24);
+  doc.text(`Method: ${state.method==='hi'?'Height of Instrument':'Rise & Fall'}   Units: ${state.unit}   Date: ${new Date().toLocaleDateString()}`, 14, 30);
+
+  const head = state.method==='hi' ? [['Station','BS','IS','FS','HI','RL','Remarks']] : [['Station','BS','IS','FS','Rise','Fall','RL','Remarks']];
+  const body = computed.map(r => state.method==='hi'
+    ? [r.station, fmt(displayVal(r.bs)), fmt(displayVal(r.is)), fmt(displayVal(r.fs)), fmt(displayVal(r.HI)), fmt(displayVal(r.RL)), r.remarks||'']
+    : [r.station, fmt(displayVal(r.bs)), fmt(displayVal(r.is)), fmt(displayVal(r.fs)), fmt(displayVal(r.rise)), fmt(displayVal(r.fall)), fmt(displayVal(r.RL)), r.remarks||'']);
+
+  doc.autoTable({ head, body, startY:36, styles:{fontSize:8}, headStyles:{fillColor:[173,122,46]} });
+
+  let y = doc.lastAutoTable.finalY + 10;
+  doc.setFont('helvetica','bold'); doc.text('Arithmetic Check', 14, y); y+=6;
+  doc.setFont('helvetica','normal'); doc.setFontSize(9);
+  if(summary){
+    doc.text(`ΣBS = ${fmt(displayVal(summary.sumBS))}   ΣFS = ${fmt(displayVal(summary.sumFS))}   ΣBS-ΣFS = ${fmt(displayVal(summary.checkBSFS))}`, 14, y); y+=5;
+    doc.text(`Last RL - First RL = ${fmt(displayVal(summary.diffRL))}   Status: ${summary.arithmeticOk?'PASS':'FAIL'}`, 14, y); y+=8;
+  }
+  if(misc){
+    doc.setFont('helvetica','bold'); doc.setFontSize(10); doc.text('Closing Error', 14, y); y+=6;
+    doc.setFont('helvetica','normal'); doc.setFontSize(9);
+    doc.text(`Computed RL = ${fmt(displayVal(misc.computed))}   Known RL = ${fmt(displayVal(misc.known))}   Error = ${fmt(displayVal(misc.error))} ${state.unit}`, 14, y);
+  }
+  doc.save(`${state.projectName.replace(/\s+/g,'_')}_report.pdf`);
+}
+
+function wireProjects(){
+  document.getElementById('newProjectBtn').addEventListener('click', ()=>{
+    if(state.observations.length && !confirm('Start a new project? Unsaved changes to the current one will be lost unless saved.')) return;
+    Object.assign(state, { projectId:'proj_'+Date.now(), projectName:'Untitled Survey Project', observations:[], knownClosingRL:null, startRL:100.000 });
+    recompute();
+    switchView('dashboard');
+  });
+}
+function saveCurrentProject(){
+  const projects = DataLayer.loadProjects();
+  projects[state.projectId] = { ...state, savedAt: new Date().toISOString() };
+  DataLayer.saveProjects(projects);
+  persistCurrent();
+  alert(`Project "${state.projectName}" saved.`);
+  renderProjectsList();
+}
+function renderProjectsList(){
+  const projects = DataLayer.loadProjects();
+  const el = document.getElementById('projectsList');
+  const ids = Object.keys(projects);
+  if(!ids.length){ el.innerHTML = emptyState('No saved projects yet', 'Click "Save Project" in the top bar to store your current work.'); return; }
+  el.innerHTML = ids.sort((a,b)=> (projects[b].savedAt||'').localeCompare(projects[a].savedAt||'')).map(id => {
+    const p = projects[id];
+    return `<div class="proj-card">
+      <div><div class="name">${escapeHtml(p.projectName)}</div><div class="meta">${p.observations.length} stations · saved ${new Date(p.savedAt).toLocaleString()}</div></div>
+      <div class="row-flex">
+        <button class="btn small" data-load="${id}">Load</button>
+        <button class="btn small" data-del="${id}" style="color:var(--danger);">Delete</button>
+      </div>
+    </div>`;
+  }).join('');
+  el.querySelectorAll('[data-load]').forEach(b=> b.addEventListener('click', ()=>{
+    const p = projects[b.dataset.load];
+    Object.assign(state, p);
+    recompute();
+    switchView('dashboard');
+  }));
+  el.querySelectorAll('[data-del]').forEach(b=> b.addEventListener('click', ()=>{
+    if(!confirm('Delete this saved project? This cannot be undone.')) return;
+    const projects = DataLayer.loadProjects();
+    delete projects[b.dataset.del];
+    DataLayer.saveProjects(projects);
+    renderProjectsList();
+  }));
+}
+
+function wireSettings(){
+  document.getElementById('settingsUnit').addEventListener('change', e=>{
+    state.unit = e.target.value;
+    document.querySelectorAll('#unitSeg button').forEach(x=>x.classList.toggle('active', x.dataset.unit===state.unit));
+    const s = DataLayer.loadSettings(); s.unit = state.unit; DataLayer.saveSettings(s);
+    renderAll();
+  });
+  document.getElementById('settingsPrecision').addEventListener('change', e=>{
+    state.precision = parseInt(e.target.value);
+    const s = DataLayer.loadSettings(); s.precision = state.precision; DataLayer.saveSettings(s);
+    renderAll();
+  });
+  document.getElementById('settingsAutosave').addEventListener('change', e=>{
+    state.autosave = e.target.value;
+    const s = DataLayer.loadSettings(); s.autosave = state.autosave; DataLayer.saveSettings(s);
+  });
+  document.getElementById('wipeDataBtn').addEventListener('click', ()=>{
+    if(!confirm('Clear all current observations? This does not affect saved projects.')) return;
+    state.observations = []; state.knownClosingRL = null;
+    recompute();
+  });
+  document.getElementById('exportAllBtn').addEventListener('click', ()=>{
+    const backup = { state, projects: DataLayer.loadProjects(), settings: DataLayer.loadSettings() };
+    downloadBlob(JSON.stringify(backup, null, 2), 'alcpro_backup.json', 'application/json');
+  });
+  document.getElementById('importAllBtn').addEventListener('click', ()=> document.getElementById('jsonFileInput').click());
+  document.getElementById('jsonFileInput').addEventListener('change', e=>{
+    const file = e.target.files[0]; if(!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      try{
+        const backup = JSON.parse(ev.target.result);
+        if(backup.state) Object.assign(state, backup.state);
+        if(backup.projects) DataLayer.saveProjects(backup.projects);
+        if(backup.settings) DataLayer.saveSettings(backup.settings);
+        recompute();
+        alert('Backup restored.');
+      }catch(err){ alert('Invalid backup file.'); }
+    };
+    reader.readAsText(file);
+    e.target.value='';
+  });
+}
+</script>
+</body>
+</html>
